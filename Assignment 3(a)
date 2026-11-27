@@ -1,0 +1,293 @@
+C
+#include <stdio.h>
+
+#define ROWS 8
+#define COLS 8
+#define MAX 40
+
+typedef struct {
+    int code;
+    int defects;
+} Batch;
+
+/* 3(a): Sequential search works on unsorted arrays. */
+
+int sequentialSearch(Batch b[], int n, int key)
+{
+    for (int i = 0; i < n; i++) {
+        if (b[i].code == key)
+            return i;
+    }
+
+    return -1;
+}
+
+/* Sort by batch code while keeping codes and defects aligned. */
+
+void sortByCode(Batch b[], int n)
+{
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+
+            if (b[j].code > b[j + 1].code) {
+                Batch temp = b[j];
+                b[j] = b[j + 1];
+                b[j + 1] = temp;
+            }
+        }
+    }
+}
+
+/* Binary search returns the first matching position. */
+
+int binarySearchFirst(Batch b[], int n, int key)
+{
+    int low = 0;
+    int high = n - 1;
+    int result = -1;
+
+    while (low <= high) {
+
+        int mid = low + (high - low) / 2;
+
+        if (b[mid].code == key) {
+            result = mid;
+            high = mid - 1;
+        }
+        else if (b[mid].code < key) {
+            low = mid + 1;
+        }
+        else {
+            high = mid - 1;
+        }
+    }
+
+    return result;
+}
+
+/* Find the last occurrence of a duplicate key. */
+
+int binarySearchLast(Batch b[], int n, int key)
+{
+    int low = 0;
+    int high = n - 1;
+    int result = -1;
+
+    while (low <= high) {
+
+        int mid = low + (high - low) / 2;
+
+        if (b[mid].code == key) {
+            result = mid;
+            low = mid + 1;
+        }
+        else if (b[mid].code < key) {
+            low = mid + 1;
+        }
+        else {
+            high = mid - 1;
+        }
+    }
+
+    return result;
+}
+
+/* 3(b): Rank by defects, then batch code. */
+
+void rankBatches(Batch b[], int n)
+{
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+
+            if (b[j].defects > b[j + 1].defects ||
+               (b[j].defects == b[j + 1].defects &&
+                b[j].code > b[j + 1].code)) {
+
+                Batch temp = b[j];
+                b[j] = b[j + 1];
+                b[j + 1] = temp;
+            }
+        }
+    }
+}
+
+/* Build aligned batch records from the matrix. */
+
+int buildBatches(int defects[ROWS][COLS],
+                 int codes[ROWS][COLS],
+                 int lines,
+                 int shifts,
+                 Batch b[])
+{
+    int n = 0;
+
+    for (int i = 0; i < lines; i++) {
+        for (int j = 0; j < shifts; j++) {
+
+            if (defects[i][j] == -1)
+                continue;
+
+            if (defects[i][j] < 0)
+                continue;
+
+            if (n >= MAX)
+                return -1;
+
+            b[n].code = codes[i][j];
+            b[n].defects = defects[i][j];
+
+            n++;
+        }
+    }
+
+    return n;
+}
+
+/* 3(a): Binary search on unsorted input is invalid. */
+
+void question3a(void)
+{
+    Batch b[] = {
+        {20, 4},
+        {10, 2},
+        {30, 5}
+    };
+
+    int n = 3;
+
+    printf("Sequential search: %d\n",
+           sequentialSearch(b, n, 10));
+
+    sortByCode(b, n);
+
+    printf("Binary search after sorting: %d\n",
+           binarySearchFirst(b, n, 10));
+}
+
+/* 3(b): Duplicate search returns first occurrence. */
+
+void question3b(void)
+{
+    Batch b[] = {
+        {10, 3},
+        {20, 3},
+        {20, 5},
+        {30, 4}
+    };
+
+    int n = 4;
+
+    sortByCode(b, n);
+
+    printf("First occurrence: %d\n",
+           binarySearchFirst(b, n, 20));
+
+    printf("Last occurrence: %d\n",
+           binarySearchLast(b, n, 20));
+}
+
+/* 3(c): Compare repeated sequential and binary searches. */
+
+void question3c(void)
+{
+    Batch b[] = {
+        {40, 2},
+        {10, 5},
+        {30, 1},
+        {20, 3}
+    };
+
+    int n = 4;
+    int key = 30;
+
+    printf("Sequential search: %d\n",
+           sequentialSearch(b, n, key));
+
+    sortByCode(b, n);
+
+    printf("Binary search after sorting: %d\n",
+           binarySearchFirst(b, n, key));
+}
+
+/* 3(d): Test equal keys and missing keys. */
+
+void question3d(void)
+{
+    Batch b[] = {
+        {10, 2},
+        {20, 2},
+        {20, 4},
+        {30, 5}
+    };
+
+    int n = 4;
+
+    sortByCode(b, n);
+
+    printf("First index of 20: %d\n",
+           binarySearchFirst(b, n, 20));
+
+    printf("Last index of 20: %d\n",
+           binarySearchLast(b, n, 20));
+
+    printf("Missing key index: %d\n",
+           binarySearchFirst(b, n, 99));
+}
+
+/* 3(e): Deterministic tie-breaking. */
+
+void question3e(void)
+{
+    Batch b[] = {
+        {103, 5},
+        {101, 5},
+        {102, 5}
+    };
+
+    int n = 3;
+
+    rankBatches(b, n);
+
+    printf("Ranking by defects and batch code:\n");
+
+    for (int i = 0; i < n; i++) {
+        printf("Code %d, Defects %d\n",
+               b[i].code, b[i].defects);
+    }
+}
+
+int main(void)
+{
+    int defects[ROWS][COLS] = {
+        {5, 3, -1},
+        {2, 5, 4}
+    };
+
+    int codes[ROWS][COLS] = {
+        {101, 102, 103},
+        {104, 105, 106}
+    };
+
+    Batch b[MAX];
+
+    int n = buildBatches(defects, codes, 2, 3, b);
+
+    printf("Matrix converted to %d eligible batches\n", n);
+
+    printf("\n3(a):\n");
+    question3a();
+
+    printf("\n3(b):\n");
+    question3b();
+
+    printf("\n3(c):\n");
+    question3c();
+
+    printf("\n3(d):\n");
+    question3d();
+
+    printf("\n3(e):\n");
+    question3e();
+
+    return 0;
+}
