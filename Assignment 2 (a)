@@ -1,0 +1,240 @@
+C
+#include <stdio.h>
+#include <stdbool.h>
+
+#define MAX 40
+#define LINES 8
+
+typedef struct {
+    int code;
+    int defects;
+    int sample;
+    int veto;
+    int line;
+} Batch;
+
+/*
+   Return:
+   1 = accepted
+   0 = rejected
+
+   strictLimit is the stricter priority-rule threshold.
+*/
+
+int acceptBatch(int sample,
+                int defects,
+                int veto,
+                double strictLimit)
+{
+    double rate;
+
+    /* 2(b): Validate before division. */
+    if (sample <= 0)
+        return 0;
+
+    if (sample < 20)
+        return 0;
+
+    if (defects < 0 || defects > sample)
+        return 0;
+
+    if (veto != 0 && veto != 1)
+        return 0;
+
+    /* Safety veto has priority. */
+    if (veto == 1)
+        return 0;
+
+    rate = (double)defects / sample;
+
+    /* Apply stricter rule first. */
+    if (rate > strictLimit)
+        return 0;
+
+    /* Apply general rule. */
+    if (rate > 0.02)
+        return 0;
+
+    return 1;
+}
+
+/* 2(a): Compare the order of overlapping rules. */
+
+void question2a(void)
+{
+    int sample = 100;
+    int defects = 1;
+    int veto = 0;
+
+    double strictLimit = 0.01;
+
+    double rate = (double)defects / sample;
+
+    int generalFirst =
+        sample >= 20 &&
+        rate <= 0.02 &&
+        rate <= strictLimit &&
+        veto == 0;
+
+    int strictFirst =
+        sample >= 20 &&
+        rate <= strictLimit &&
+        rate <= 0.02 &&
+        veto == 0;
+
+    printf("General rule first: %d\n", generalFirst);
+    printf("Strict rule first: %d\n", strictFirst);
+}
+
+/* 2(b): Mutually exclusive decision structure. */
+
+void question2b(void)
+{
+    int sample = 100;
+    int defects = 3;
+    int veto = 0;
+
+    double strictLimit = 0.01;
+
+    if (sample <= 0) {
+        printf("Invalid sample size\n");
+    }
+    else if (sample < 20) {
+        printf("Rejected: insufficient sample size\n");
+    }
+    else if (veto == 1) {
+        printf("Rejected: safety veto\n");
+    }
+    else if ((double)defects / sample > strictLimit) {
+        printf("Rejected: strict limit exceeded\n");
+    }
+    else if ((double)defects / sample > 0.02) {
+        printf("Rejected: general limit exceeded\n");
+    }
+    else {
+        printf("Batch accepted\n");
+    }
+}
+
+/* 2(c): Calculate candidate classifications. */
+
+void question2c(void)
+{
+    int sample = 100;
+    int defects = 3;
+    int veto = 0;
+
+    double strictLimit = 0.01;
+    double rate = (double)defects / sample;
+
+    int generalRule =
+        sample >= 20 && rate <= 0.02 && veto == 0;
+
+    int strictRule =
+        sample >= 20 && rate <= strictLimit && veto == 0;
+
+    printf("General classification: %d\n", generalRule);
+    printf("Strict classification: %d\n", strictRule);
+
+    printf("Final result: %s\n",
+           generalRule && strictRule ? "Accept" : "Reject");
+}
+
+/* 2(d): Truth-table slice. */
+
+void question2d(void)
+{
+    int sample[] = {0, 10, 20, 100};
+    int defects[] = {0, 0, 0, 3};
+    int veto[] = {0, 0, 0, 0};
+
+    printf("Sample  Defects  Veto  Result\n");
+
+    for (int i = 0; i < 4; i++) {
+
+        int result = acceptBatch(
+            sample[i],
+            defects[i],
+            veto[i],
+            0.01
+        );
+
+        printf("%6d %8d %6d %s\n",
+               sample[i],
+               defects[i],
+               veto[i],
+               result ? "Accept" : "Reject");
+    }
+}
+
+/* 2(e): Zero sample size must not cause division. */
+
+void question2e(void)
+{
+    int result = acceptBatch(0, 0, 0, 0.01);
+
+    printf("Zero sample result: %s\n",
+           result ? "Accept" : "Reject");
+}
+
+/* Count accepted lots by production line. */
+
+void countAcceptedLots(Batch b[],
+                       int n,
+                       int accepted[],
+                       double strictLimit)
+{
+    for (int i = 0; i < LINES; i++)
+        accepted[i] = 0;
+
+    for (int i = 0; i < n; i++) {
+
+        if (b[i].line < 0 || b[i].line >= LINES)
+            continue;
+
+        if (acceptBatch(b[i].sample,
+                        b[i].defects,
+                        b[i].veto,
+                        strictLimit)) {
+
+            accepted[b[i].line]++;
+        }
+    }
+}
+
+int main(void)
+{
+    Batch b[] = {
+        {101, 1, 100, 0, 0},
+        {102, 3, 100, 0, 1},
+        {103, 0, 10, 0, 0},
+        {104, 0, 100, 1, 1}
+    };
+
+    int accepted[LINES];
+    int n = sizeof(b) / sizeof(b[0]);
+
+    countAcceptedLots(b, n, accepted, 0.01);
+
+    printf("Accepted lots per production line:\n");
+
+    for (int i = 0; i < LINES; i++)
+        printf("Line %d: %d\n", i, accepted[i]);
+
+    printf("\n2(a):\n");
+    question2a();
+
+    printf("\n2(b):\n");
+    question2b();
+
+    printf("\n2(c):\n");
+    question2c();
+
+    printf("\n2(d):\n");
+    question2d();
+
+    printf("\n2(e):\n");
+    question2e();
+
+    return 0;
+}
