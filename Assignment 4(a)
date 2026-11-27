@@ -1,0 +1,182 @@
+C
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+
+#define SIZE 32
+
+/*
+   4(a), 4(b), 4(c), 4(d), 4(e)
+
+   A successful fgets() does not always include a newline.
+   An exact-fit line may fill the buffer before the newline.
+   Therefore, the next character must be checked.
+*/
+
+bool readSerial(char serial[], size_t size)
+{
+    size_t len;
+    int ch;
+
+    if (fgets(serial, (int)size, stdin) == NULL)
+        return false;
+
+    len = strlen(serial);
+
+    /* Remove newline only if it was actually read. */
+    if (len > 0 && serial[len - 1] == '\n') {
+        serial[len - 1] = '\0';
+    }
+    else {
+        /*
+           The buffer may contain an exact-fit line.
+           Read one more character to distinguish it
+           from an overlong line.
+        */
+
+        ch = getchar();
+
+        if (ch != '\n' && ch != EOF) {
+
+            /* Discard remaining characters of overlong input. */
+            while (ch != '\n' && ch != EOF)
+                ch = getchar();
+
+            printf("Input too long\n");
+            return false;
+        }
+    }
+
+    len = strlen(serial);
+
+    if (len == 0) {
+        printf("Empty serial number\n");
+        return false;
+    }
+
+    /* Reject unexpected characters. */
+    for (size_t i = 0; i < len; i++) {
+
+        if (serial[i] < '0' || serial[i] > '9') {
+            printf("Invalid character\n");
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* 4(a): Compare serial strings. */
+
+void question4a(void)
+{
+    char serial1[SIZE] = "001234";
+    char serial2[SIZE] = "001234";
+
+    if (strcmp(serial1, serial2) == 0)
+        printf("Serials match\n");
+    else
+        printf("Serials do not match\n");
+}
+
+/* 4(b): Read a serial number safely. */
+
+void question4b(void)
+{
+    char serial[SIZE];
+
+    printf("Enter serial number: ");
+
+    if (readSerial(serial, sizeof(serial)))
+        printf("Serial: %s\n", serial);
+    else
+        printf("Serial rejected\n");
+}
+
+/* 4(c): Demonstrate leftover characters. */
+
+void question4c(void)
+{
+    char serial[SIZE];
+
+    printf("Enter a serial number: ");
+
+    if (!readSerial(serial, sizeof(serial))) {
+        printf("First input rejected\n");
+        return;
+    }
+
+    printf("Accepted serial: %s\n", serial);
+
+    /*
+       readSerial() discards the remainder of an overlong line.
+       The next input therefore starts on a new line.
+    */
+
+    printf("Enter another serial number: ");
+
+    if (readSerial(serial, sizeof(serial)))
+        printf("Next serial: %s\n", serial);
+}
+
+/* 4(d): Demonstrate leading zeros. */
+
+void question4d(void)
+{
+    char serial[SIZE] = "00001234";
+
+    printf("Serial with leading zeros: %s\n", serial);
+}
+
+/* 4(e): Bounded concatenation. */
+
+bool concatenateCode(char serial[],
+                     char inspectionCode[],
+                     size_t size)
+{
+    size_t serialLength = strlen(serial);
+    size_t codeLength = strlen(inspectionCode);
+
+    /*
+       The destination must have enough space for:
+       serial + inspection code + terminating '\0'.
+    */
+
+    if (serialLength + codeLength + 1 > size)
+        return false;
+
+    strcat(serial, inspectionCode);
+
+    return true;
+}
+
+void question4e(void)
+{
+    char serial[SIZE] = "0012";
+    char inspectionCode[SIZE] = "3456";
+
+    if (concatenateCode(serial, inspectionCode, sizeof(serial)))
+        printf("Combined code: %s\n", serial);
+    else
+        printf("Combined code too long\n");
+}
+
+int main(void)
+{
+    printf("4(a):\n");
+    question4a();
+
+    printf("\n4(b):\n");
+    question4b();
+
+    printf("\n4(c):\n");
+    question4c();
+
+    printf("\n4(d):\n");
+    question4d();
+
+    printf("\n4(e):\n");
+    question4e();
+
+    return 0;
+}
