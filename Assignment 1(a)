@@ -1,240 +1,187 @@
 C
 #include <stdio.h>
-#include <stdbool.h>
 
 #define MAX 40
-#define LINES 8
 
 typedef struct {
     int code;
     int defects;
-    int sample;
-    int veto;
-    int line;
 } Batch;
 
 /*
-   Return:
-   1 = accepted
-   0 = rejected
-
-   strictLimit is the stricter priority-rule threshold.
+   Rule:
+   -1 means quarantined.
+   Nonnegative values are eligible.
+   Ties are resolved by first occurrence.
 */
 
-int acceptBatch(int sample,
-                int defects,
-                int veto,
-                double strictLimit)
+int eligible(Batch b)
 {
-    double rate;
-
-    /* 2(b): Validate before division. */
-    if (sample <= 0)
-        return 0;
-
-    if (sample < 20)
-        return 0;
-
-    if (defects < 0 || defects > sample)
-        return 0;
-
-    if (veto != 0 && veto != 1)
-        return 0;
-
-    /* Safety veto has priority. */
-    if (veto == 1)
-        return 0;
-
-    rate = (double)defects / sample;
-
-    /* Apply stricter rule first. */
-    if (rate > strictLimit)
-        return 0;
-
-    /* Apply general rule. */
-    if (rate > 0.02)
-        return 0;
-
-    return 1;
+    return b.defects >= 0;
 }
 
-/* 2(a): Compare the order of overlapping rules. */
-
-void question2a(void)
+void findExtremes(Batch b[], int n)
 {
-    int sample = 100;
-    int defects = 1;
-    int veto = 0;
-
-    double strictLimit = 0.01;
-
-    double rate = (double)defects / sample;
-
-    int generalFirst =
-        sample >= 20 &&
-        rate <= 0.02 &&
-        rate <= strictLimit &&
-        veto == 0;
-
-    int strictFirst =
-        sample >= 20 &&
-        rate <= strictLimit &&
-        rate <= 0.02 &&
-        veto == 0;
-
-    printf("General rule first: %d\n", generalFirst);
-    printf("Strict rule first: %d\n", strictFirst);
-}
-
-/* 2(b): Mutually exclusive decision structure. */
-
-void question2b(void)
-{
-    int sample = 100;
-    int defects = 3;
-    int veto = 0;
-
-    double strictLimit = 0.01;
-
-    if (sample <= 0) {
-        printf("Invalid sample size\n");
-    }
-    else if (sample < 20) {
-        printf("Rejected: insufficient sample size\n");
-    }
-    else if (veto == 1) {
-        printf("Rejected: safety veto\n");
-    }
-    else if ((double)defects / sample > strictLimit) {
-        printf("Rejected: strict limit exceeded\n");
-    }
-    else if ((double)defects / sample > 0.02) {
-        printf("Rejected: general limit exceeded\n");
-    }
-    else {
-        printf("Batch accepted\n");
-    }
-}
-
-/* 2(c): Calculate candidate classifications. */
-
-void question2c(void)
-{
-    int sample = 100;
-    int defects = 3;
-    int veto = 0;
-
-    double strictLimit = 0.01;
-    double rate = (double)defects / sample;
-
-    int generalRule =
-        sample >= 20 && rate <= 0.02 && veto == 0;
-
-    int strictRule =
-        sample >= 20 && rate <= strictLimit && veto == 0;
-
-    printf("General classification: %d\n", generalRule);
-    printf("Strict classification: %d\n", strictRule);
-
-    printf("Final result: %s\n",
-           generalRule && strictRule ? "Accept" : "Reject");
-}
-
-/* 2(d): Truth-table slice. */
-
-void question2d(void)
-{
-    int sample[] = {0, 10, 20, 100};
-    int defects[] = {0, 0, 0, 3};
-    int veto[] = {0, 0, 0, 0};
-
-    printf("Sample  Defects  Veto  Result\n");
-
-    for (int i = 0; i < 4; i++) {
-
-        int result = acceptBatch(
-            sample[i],
-            defects[i],
-            veto[i],
-            0.01
-        );
-
-        printf("%6d %8d %6d %s\n",
-               sample[i],
-               defects[i],
-               veto[i],
-               result ? "Accept" : "Reject");
-    }
-}
-
-/* 2(e): Zero sample size must not cause division. */
-
-void question2e(void)
-{
-    int result = acceptBatch(0, 0, 0, 0.01);
-
-    printf("Zero sample result: %s\n",
-           result ? "Accept" : "Reject");
-}
-
-/* Count accepted lots by production line. */
-
-void countAcceptedLots(Batch b[],
-                       int n,
-                       int accepted[],
-                       double strictLimit)
-{
-    for (int i = 0; i < LINES; i++)
-        accepted[i] = 0;
+    int minIndex = -1;
+    int maxIndex = -1;
 
     for (int i = 0; i < n; i++) {
 
-        if (b[i].line < 0 || b[i].line >= LINES)
+        /* Exclude quarantined and invalid batches. */
+        if (!eligible(b[i]))
             continue;
 
-        if (acceptBatch(b[i].sample,
-                        b[i].defects,
-                        b[i].veto,
-                        strictLimit)) {
+        /*
+           Strict comparisons preserve the first occurrence
+           when defect counts are equal.
+        */
 
-            accepted[b[i].line]++;
+        if (minIndex == -1 ||
+            b[i].defects < b[minIndex].defects) {
+            minIndex = i;
+        }
+
+        if (maxIndex == -1 ||
+            b[i].defects > b[maxIndex].defects) {
+            maxIndex = i;
         }
     }
+
+    if (minIndex == -1) {
+        printf("No eligible batches.\n");
+        return;
+    }
+
+    printf("Minimum defects: %d, Batch code: %d\n",
+           b[minIndex].defects,
+           b[minIndex].code);
+
+    printf("Maximum defects: %d, Batch code: %d\n",
+           b[maxIndex].defects,
+           b[maxIndex].code);
+}
+
+/* 1(a): Counterexample for equality replacement. */
+
+void question1a(void)
+{
+    Batch b[] = {
+        {101, 5},
+        {102, 5}
+    };
+
+    int minIndex = 0;
+
+    /*
+       Using <= replaces the first record with the second.
+       Therefore, equality CAN change which record is reported.
+    */
+
+    for (int i = 1; i < 2; i++) {
+        if (b[i].defects <= b[minIndex].defects)
+            minIndex = i;
+    }
+
+    printf("Equality replacement reports batch %d\n",
+           b[minIndex].code);
+
+    printf("First-occurrence rule reports batch 101\n");
+}
+
+/* 1(b): Quarantined batch with zero or negative count. */
+
+void question1b(void)
+{
+    Batch b[] = {
+        {201, -1},
+        {202, 0},
+        {203, 4}
+    };
+
+    findExtremes(b, 3);
+}
+
+/* 1(c): Eligibility must be checked before comparison. */
+
+void question1c(void)
+{
+    Batch b[] = {
+        {301, 5},
+        {302, -1},
+        {303, 2}
+    };
+
+    findExtremes(b, 3);
+}
+
+/* 1(d): Decision table demonstration. */
+
+void question1d(void)
+{
+    Batch b[] = {
+        {401, -1},
+        {402, -2},
+        {403, 0},
+        {404, 3}
+    };
+
+    for (int i = 0; i < 4; i++) {
+
+        if (b[i].defects == -1)
+            printf("Batch %d: Quarantined\n", b[i].code);
+
+        else if (b[i].defects < 0)
+            printf("Batch %d: Invalid\n", b[i].code);
+
+        else
+            printf("Batch %d: Eligible\n", b[i].code);
+    }
+}
+
+/* 1(e): Tests beyond ordinary positive values. */
+
+void question1e(void)
+{
+    Batch b[] = {
+        {501, 0},
+        {502, 0},
+        {503, -1},
+        {504, 4},
+        {505, -2}
+    };
+
+    findExtremes(b, 5);
 }
 
 int main(void)
 {
     Batch b[] = {
-        {101, 1, 100, 0, 0},
-        {102, 3, 100, 0, 1},
-        {103, 0, 10, 0, 0},
-        {104, 0, 100, 1, 1}
+        {101, 5},
+        {102, 0},
+        {103, -1},
+        {104, 5},
+        {105, 3}
     };
 
-    int accepted[LINES];
     int n = sizeof(b) / sizeof(b[0]);
 
-    countAcceptedLots(b, n, accepted, 0.01);
+    printf("Question 1:\n");
+    findExtremes(b, n);
 
-    printf("Accepted lots per production line:\n");
+    printf("\n1(a):\n");
+    question1a();
 
-    for (int i = 0; i < LINES; i++)
-        printf("Line %d: %d\n", i, accepted[i]);
+    printf("\n1(b):\n");
+    question1b();
 
-    printf("\n2(a):\n");
-    question2a();
+    printf("\n1(c):\n");
+    question1c();
 
-    printf("\n2(b):\n");
-    question2b();
+    printf("\n1(d):\n");
+    question1d();
 
-    printf("\n2(c):\n");
-    question2c();
-
-    printf("\n2(d):\n");
-    question2d();
-
-    printf("\n2(e):\n");
-    question2e();
+    printf("\n1(e):\n");
+    question1e();
 
     return 0;
 }
