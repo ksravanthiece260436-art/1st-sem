@@ -1,0 +1,213 @@
+C
+#include <stdio.h>
+#include <stddef.h>
+
+typedef enum {
+    ACCEPTED = 0,
+    INVALID_INPUT = 1,
+    TOO_MANY_DEFECTS = 2,
+    SAFETY_VETO = 3,
+    INVALID_POINTERS = 4
+} RejectCode;
+
+/*
+   Function contract:
+
+   - rateOut and rejectCode must not be NULL.
+   - Output pointers must not alias each other.
+   - Invalid inputs are rejected.
+   - A vetoed batch does not increment acceptedTotal.
+   - Output parameters are updated only after validation.
+*/
+
+int validateBatch(int sample,
+                  int defects,
+                  int veto,
+                  double *rateOut,
+                  int *rejectCode,
+                  int *acceptedTotal)
+{
+    double rate;
+    int result;
+
+    /* Check NULL pointers. */
+    if (rateOut == NULL ||
+        rejectCode == NULL ||
+        acceptedTotal == NULL) {
+        return INVALID_POINTERS;
+    }
+
+    /* Reject aliasing between output pointers. */
+    if ((void *)rateOut == (void *)rejectCode ||
+        (void *)rateOut == (void *)acceptedTotal ||
+        (void *)rejectCode == (void *)acceptedTotal) {
+        return INVALID_POINTERS;
+    }
+
+    /* Validate before division. */
+    if (sample <= 0 ||
+        defects < 0 ||
+        defects > sample ||
+        (veto != 0 && veto != 1)) {
+
+        result = INVALID_INPUT;
+        rate = 0.0;
+    }
+    else {
+
+        rate = (double)defects / sample;
+
+        if (veto == 1)
+            result = SAFETY_VETO;
+
+        else if (sample < 20)
+            result = INVALID_INPUT;
+
+        else if (rate > 0.02)
+            result = TOO_MANY_DEFECTS;
+
+        else
+            result = ACCEPTED;
+    }
+
+    /* Update output parameters. */
+    *rateOut = rate;
+    *rejectCode = result;
+
+    /* Increment only when accepted. */
+    if (result == ACCEPTED)
+        (*acceptedTotal)++;
+
+    return result;
+}
+
+/* 5(a): Passing the same address to two outputs. */
+
+void question5a(void)
+{
+    int value = 0;
+
+    /*
+       Two different output arguments must not refer
+       to the same memory location.
+    */
+
+    printf("Same address used for two outputs: %p\n",
+           (void *)&value);
+
+    printf("Aliasing must be rejected.\n");
+}
+
+/* 5(b): Function contract and guard. */
+
+void question5b(void)
+{
+    double rate = 0.0;
+    int rejectCode = -1;
+    int acceptedTotal = 0;
+
+    int result = validateBatch(
+        100, 1, 0,
+        &rate,
+        &rejectCode,
+        &acceptedTotal
+    );
+
+    printf("Status: %d\n", result);
+    printf("Rate: %.3f\n", rate);
+    printf("Reject code: %d\n", rejectCode);
+    printf("Accepted total: %d\n", acceptedTotal);
+}
+
+/* 5(c): Compare a status return with output pointers. */
+
+void question5c(void)
+{
+    double rate = 0.0;
+    int rejectCode = -1;
+    int acceptedTotal = 0;
+
+    int result = validateBatch(
+        100, 3, 0,
+        &rate,
+        &rejectCode,
+        &acceptedTotal
+    );
+
+    printf("Returned status: %d\n", result);
+    printf("Rate: %.3f\n", rate);
+    printf("Reject code: %d\n", rejectCode);
+}
+
+/* 5(d): Paired aliasing and non-aliasing tests. */
+
+void question5d(void)
+{
+    double rate = 0.0;
+    int rejectCode = -1;
+    int acceptedTotal = 0;
+
+    /* Non-aliasing call. */
+    int result = validateBatch(
+        100, 1, 0,
+        &rate,
+        &rejectCode,
+        &acceptedTotal
+    );
+
+    printf("Non-aliasing result: %d\n", result);
+
+    /*
+       Aliasing call:
+       rejectCode and acceptedTotal refer to the same address.
+    */
+
+    result = validateBatch(
+        100, 1, 0,
+        &rate,
+        &acceptedTotal,
+        &acceptedTotal
+    );
+
+    printf("Aliasing result: %d\n", result);
+}
+
+/* 5(e): Vetoed batch must not increment accepted total. */
+
+void question5e(void)
+{
+    double rate = 0.0;
+    int rejectCode = -1;
+    int acceptedTotal = 0;
+
+    int result = validateBatch(
+        100, 0, 1,
+        &rate,
+        &rejectCode,
+        &acceptedTotal
+    );
+
+    printf("Status: %d\n", result);
+    printf("Reject code: %d\n", rejectCode);
+    printf("Accepted total: %d\n", acceptedTotal);
+}
+
+int main(void)
+{
+    printf("5(a):\n");
+    question5a();
+
+    printf("\n5(b):\n");
+    question5b();
+
+    printf("\n5(c):\n");
+    question5c();
+
+    printf("\n5(d):\n");
+    question5d();
+
+    printf("\n5(e):\n");
+    question5e();
+
+    return 0;
+}
